@@ -35,10 +35,6 @@ jobs:
           key: ${{ runner.os }}-gradle-cache-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}
           if: ${{ matrix.language == 'java' }}
 
-      - name: Disable checksum offloading
-        # See: https://github.com/actions/virtual-environments/issues/1187#issuecomment-686735760
-        run: sudo ethtool -K eth0 tx off rx off
-
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -55,11 +51,6 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      # If this run was triggered by a pull request event, then checkout
-      # the head of the pull request instead of the merge commit.
-      - run: git checkout HEAD^2
-        if: ${{ github.event_name == 'pull_request' }}
 
       # Initializes the CodeQL tools for scanning.
       - name: Initialize CodeQL
