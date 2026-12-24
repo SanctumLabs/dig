@@ -2,10 +2,10 @@
 FROM eclipse-temurin:17-jdk AS builder
 WORKDIR /app
 
-# Resolve dependencies on their own first, so this layer stays cached until the build files change.
+# Download dependencies on their own first, so this layer stays cached until the build files change.
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle ./gradle
-RUN ./gradlew --no-daemon dependencies > /dev/null
+RUN ./gradlew --no-daemon resolveDependencies
 
 ARG Version=0.0.1
 COPY src ./src

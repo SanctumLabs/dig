@@ -39,8 +39,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           # list of Docker images to use as base name for tags
+          # Pull requests from forks get no secrets, so they build with the GHCR name only.
           images: |
-            ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.DOCKER_REPOSITORY }}
+            ${{ github.event_name != 'pull_request' && format('{0}/{1}', secrets.DOCKER_REGISTRY, secrets.DOCKER_REPOSITORY) || '' }}
             ghcr.io/${{ github.repository }}
           # generate Docker tags based on the following events/attributes
           tags: |

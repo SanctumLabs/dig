@@ -45,6 +45,16 @@ tasks {
     }
 }
 
+// Downloads every dependency the build resolves (not just the dependency graph, as `dependencies` does),
+// so the Dockerfile can cache them in a layer that only changes when the build files do.
+tasks.register("resolveDependencies") {
+    group = "build setup"
+    description = "Downloads the artifacts of every resolvable configuration."
+    doLast {
+        configurations.filter { it.isCanBeResolved }.forEach { it.files }
+    }
+}
+
 detekt {
     toolVersion = detektVersion
     source = files("src/main/kotlin", "src/test/kotlin")
