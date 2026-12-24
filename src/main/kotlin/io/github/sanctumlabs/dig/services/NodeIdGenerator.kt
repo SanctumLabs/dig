@@ -3,22 +3,38 @@ package io.github.sanctumlabs.dig.services
 import io.github.sanctumlabs.dig.infra.config.NODE_ID_BIT_LEN
 import java.net.NetworkInterface
 import java.security.SecureRandom
-import java.util.*
-import kotlin.math.pow
+import java.util.Locale
+import java.util.Random
 
-fun generateNodeId(): Int {
-    val maxNodeVal = 2.0.pow(NODE_ID_BIT_LEN).toInt()
-    val nodeId = runCatching {
-        val sb = StringBuilder()
-        val networkInterfaces = NetworkInterface.getNetworkInterfaces()
-        while (networkInterfaces.hasMoreElements()) {
-            val networkInterface = networkInterfaces.nextElement()
-            networkInterface.hardwareAddress?.forEach {
-                sb.append(String.format(Locale.getDefault(), "%02X", it))
-            }
+/** The number of distinct node IDs the [NODE_ID_BIT_LEN]-bit node field can hold. */
+internal const val MAX_NODE_IDS = 1 shl NODE_ID_BIT_LEN
+
+/**
+ * Derives this instance's node ID from the hash of its network interfaces' hardware addresses,
+ * falling back to a random value if they can't be read.
+ *
+ * @param hardwareAddresses the hardware addresses to hash; injectable for tests
+ * @param random the source for the fallback; injectable for tests
+ */
+fun generateNodeId(
+    hardwareAddresses: () -> String = ::readHardwareAddresses,
+    random: Random = SecureRandom(),
+): Int {
+    return runCatching { nodeIdFromHash(hardwareAddresses().hashCode()) }
+        .getOrElse { random.nextInt(MAX_NODE_IDS) }
+}
+
+/** Reduces any [hash], including a negative one, to a node ID in `0 until MAX_NODE_IDS`. */
+internal fun nodeIdFromHash(hash: Int): Int = hash and (MAX_NODE_IDS - 1)
+
+private fun readHardwareAddresses(): String {
+    val sb = StringBuilder()
+    val networkInterfaces = NetworkInterface.getNetworkInterfaces()
+    while (networkInterfaces.hasMoreElements()) {
+        val networkInterface = networkInterfaces.nextElement()
+        networkInterface.hardwareAddress?.forEach {
+            sb.append(String.format(Locale.getDefault(), "%02X", it))
         }
-        sb.toString().hashCode()
     }
-        .getOrElse { SecureRandom().nextInt() % 2.0.pow(NODE_ID_BIT_LEN).toInt() }
-    return nodeId and maxNodeVal
+    return sb.toString()
 }

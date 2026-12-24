@@ -1,6 +1,7 @@
 package io.github.sanctumlabs.dig.services
 
 import io.github.sanctumlabs.dig.exceptions.ClockMovedBackException
+import io.github.sanctumlabs.dig.exceptions.NodeIdOutOfBoundsException
 import io.github.sanctumlabs.dig.infra.config.NODE_ID_BIT_LEN
 import io.github.sanctumlabs.dig.infra.config.SEQUENCE_BIT_LEN
 import kotlin.test.Test
@@ -103,5 +104,22 @@ internal class SnowflakeSequenceIdGeneratorTest {
         assertEquals(0L, sequenceOf(next))
         assertEquals(timestampOf(ids.first()) + 1, timestampOf(next))
         assertTrue(next !in ids, "expected the id after the failure to be new")
+    }
+
+    @Test
+    fun `should accept node ids from 0 to 1023`() {
+        listOf(0, 1, 1_023).forEach { nodeId ->
+            val id = SnowflakeSequenceIdGenerator(nodeId = nodeId).generateId()
+            assertEquals(nodeId.toLong(), nodeOf(id))
+        }
+    }
+
+    @Test
+    fun `should reject node ids outside 0 to 1023`() {
+        listOf(Int.MIN_VALUE, -1, 1_024, Int.MAX_VALUE).forEach { nodeId ->
+            assertFailsWith<NodeIdOutOfBoundsException>("node id $nodeId") {
+                SnowflakeSequenceIdGenerator(nodeId = nodeId)
+            }
+        }
     }
 }
