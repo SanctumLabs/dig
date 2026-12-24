@@ -4,6 +4,7 @@ import java.util.Random
 import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -57,6 +58,41 @@ internal class NodeIdGeneratorTest {
         val nodeId = generateNodeId(hardwareAddresses = { error("no network interfaces") }, random = allOnes)
 
         assertInRange(nodeId, "the fallback")
+    }
+
+    @Test
+    fun `should use the configured node id instead of deriving one`() {
+        listOf("0", "7", "1023", " 42 ").forEach { configured ->
+            val nodeId = resolveNodeId(configured) { error("should not derive a node id when $configured is set") }
+            assertEquals(configured.trim().toInt(), nodeId)
+        }
+    }
+
+    @Test
+    fun `should derive the node id when none is configured`() {
+        listOf(null, "", "   ").forEach { configured ->
+            assertEquals(17, resolveNodeId(configured) { 17 }, "for configured value <$configured>")
+        }
+    }
+
+    @Test
+    fun `should reject a configured node id that is not a number in range`() {
+        listOf("-1", "1024", "abc", "1.5", "99999999999").forEach { configured ->
+            val error = assertFailsWith<IllegalArgumentException>("for configured value <$configured>") {
+                resolveNodeId(configured) { 0 }
+            }
+            assertTrue(NODE_ID_ENV_VAR in error.message.orEmpty(), "expected the message to name $NODE_ID_ENV_VAR")
+        }
+    }
+
+    @Test
+    fun `should use the random fallback when no hardware address can be read`() {
+        // An empty address string hashes to 0, which every host without readable addresses would share.
+        val fixed = object : Random() {
+            override fun nextInt(bound: Int): Int = 777
+        }
+
+        assertEquals(777, generateNodeId(hardwareAddresses = { "" }, random = fixed))
     }
 
     private companion object {

@@ -24,6 +24,18 @@ fun generateNodeId(
         .getOrElse { random.nextInt(MAX_NODE_IDS) }
 }
 
+/** The environment variable that sets this instance's node ID explicitly. */
+const val NODE_ID_ENV_VAR = "DIG_NODE_ID"
+
+/**
+ * Chooses this instance's node ID.
+ *
+ * @param configured the value of [NODE_ID_ENV_VAR], or null if it isn't set
+ * @param derive derives a node ID when none is configured
+ */
+fun resolveNodeId(configured: String? = System.getenv(NODE_ID_ENV_VAR), derive: () -> Int = { generateNodeId() }): Int =
+    derive()
+
 /** Reduces any [hash], including a negative one, to a node ID in `0 until MAX_NODE_IDS`. */
 internal fun nodeIdFromHash(hash: Int): Int = hash and (MAX_NODE_IDS - 1)
 
