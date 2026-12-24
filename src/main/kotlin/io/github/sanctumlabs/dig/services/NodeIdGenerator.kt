@@ -5,7 +5,9 @@ import java.net.NetworkInterface
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.Random
-import kotlin.math.pow
+
+/** The number of distinct node IDs the [NODE_ID_BIT_LEN]-bit node field can hold. */
+internal const val MAX_NODE_IDS = 1 shl NODE_ID_BIT_LEN
 
 /**
  * Derives this instance's node ID from the hash of its network interfaces' hardware addresses,
@@ -18,16 +20,12 @@ fun generateNodeId(
     hardwareAddresses: () -> String = ::readHardwareAddresses,
     random: Random = SecureRandom(),
 ): Int {
-    val nodeId = runCatching { hardwareAddresses().hashCode() }
-        .getOrElse { random.nextInt() % 2.0.pow(NODE_ID_BIT_LEN).toInt() }
-    return nodeIdFromHash(nodeId)
+    return runCatching { nodeIdFromHash(hardwareAddresses().hashCode()) }
+        .getOrElse { random.nextInt(MAX_NODE_IDS) }
 }
 
-/** Reduces [hash] to a node ID. */
-internal fun nodeIdFromHash(hash: Int): Int {
-    val maxNodeVal = 2.0.pow(NODE_ID_BIT_LEN).toInt()
-    return hash and maxNodeVal
-}
+/** Reduces any [hash], including a negative one, to a node ID in `0 until MAX_NODE_IDS`. */
+internal fun nodeIdFromHash(hash: Int): Int = hash and (MAX_NODE_IDS - 1)
 
 private fun readHardwareAddresses(): String {
     val sb = StringBuilder()

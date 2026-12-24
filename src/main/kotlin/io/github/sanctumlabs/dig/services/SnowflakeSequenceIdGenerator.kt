@@ -6,7 +6,6 @@ import io.github.sanctumlabs.dig.exceptions.NodeIdOutOfBoundsException
 import io.github.sanctumlabs.dig.infra.config.NODE_ID_BIT_LEN
 import io.github.sanctumlabs.dig.infra.config.SEQUENCE_BIT_LEN
 import java.time.Instant
-import kotlin.math.pow
 
 /**
  * Generates 64-bit, time-ordered IDs: 1 sign bit, 41 bits of milliseconds since [epochStart],
@@ -20,7 +19,6 @@ class SnowflakeSequenceIdGenerator(
     private val clock: () -> Long = { Instant.now().toEpochMilli() },
 ) : SequenceIdGenerator {
     private val sequenceMask = (1L shl SEQUENCE_BIT_LEN) - 1
-    private val maxNodeVal = 2.0.pow(NODE_ID_BIT_LEN).toInt()
     private val epochStart = Instant.EPOCH.toEpochMilli()
 
     @Volatile
@@ -36,8 +34,8 @@ class SnowflakeSequenceIdGenerator(
 
     @Throws(NodeIdOutOfBoundsException::class)
     fun checkNodeIdBounds() {
-        require(nodeId > 0 || nodeId < maxNodeVal) {
-            throw NodeIdOutOfBoundsException("NodeId is < 0 or > $maxNodeVal")
+        if (nodeId !in 0 until MAX_NODE_IDS) {
+            throw NodeIdOutOfBoundsException("NodeId $nodeId is outside 0..${MAX_NODE_IDS - 1}")
         }
     }
 
