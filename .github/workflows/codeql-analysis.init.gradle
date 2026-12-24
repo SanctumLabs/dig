@@ -9,4 +9,12 @@ allprojects {
     plugins.withId('org.jetbrains.kotlin.jvm') {
         extensions.getByName('kotlin').compilerVersion.set('2.4.21')
     }
+    // Compiler plugins (such as kotlinx.serialization's) must match the compiler exactly.
+    configurations.matching { it.name.startsWith('kotlinCompilerPluginClasspath') }.configureEach {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'org.jetbrains.kotlin') {
+                details.useVersion('2.4.21')
+            }
+        }
+    }
 }
