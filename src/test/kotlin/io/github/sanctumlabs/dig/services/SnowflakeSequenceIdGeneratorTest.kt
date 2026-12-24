@@ -2,8 +2,10 @@ package io.github.sanctumlabs.dig.services
 
 import io.github.sanctumlabs.dig.exceptions.ClockMovedBackException
 import io.github.sanctumlabs.dig.exceptions.NodeIdOutOfBoundsException
+import io.github.sanctumlabs.dig.infra.config.DIG_EPOCH_MILLIS
 import io.github.sanctumlabs.dig.infra.config.NODE_ID_BIT_LEN
 import io.github.sanctumlabs.dig.infra.config.SEQUENCE_BIT_LEN
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -121,5 +123,24 @@ internal class SnowflakeSequenceIdGeneratorTest {
                 SnowflakeSequenceIdGenerator(nodeId = nodeId)
             }
         }
+    }
+
+    @Test
+    fun `should count the timestamp from the custom epoch`() {
+        val generator = SnowflakeSequenceIdGenerator(nodeId = 1, clock = { DIG_EPOCH_MILLIS + 5 })
+
+        assertEquals(5L, timestampOf(generator.generateId()))
+    }
+
+    @Test
+    fun `should still generate positive, decodable ids after 2039`() {
+        // 2^41 ms after 1970 is 2039-09-07, so counting from 1970 overflowed into the sign bit here.
+        val in2040 = Instant.parse("2040-01-01T00:00:00Z").toEpochMilli()
+        val generator = SnowflakeSequenceIdGenerator(nodeId = 1, clock = { in2040 })
+
+        val id = generator.generateId()
+
+        assertTrue(id > 0, "expected a positive id in 2040, got $id")
+        assertEquals(in2040 - DIG_EPOCH_MILLIS, timestampOf(id))
     }
 }
