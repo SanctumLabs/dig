@@ -19,7 +19,7 @@ class SnowflakeSequenceIdGenerator(
     private val nodeId: Int = generateNodeId(),
     private val clock: () -> Long = { Instant.now().toEpochMilli() },
 ) : SequenceIdGenerator {
-    private val maxSequence = 2.0.pow(SEQUENCE_BIT_LEN).toInt()
+    private val sequenceMask = (1L shl SEQUENCE_BIT_LEN) - 1
     private val maxNodeVal = 2.0.pow(NODE_ID_BIT_LEN).toInt()
     private val epochStart = Instant.EPOCH.toEpochMilli()
 
@@ -43,12 +43,13 @@ class SnowflakeSequenceIdGenerator(
 
     private fun getTimestamp(): Long = clock() - epochStart
 
-    private fun waitNextMillis(currentTimestamp: Long): Long {
-        var currentTimeStamp = currentTimestamp
-        while (currentTimestamp == lastTimestamp) {
-            currentTimeStamp = getTimestamp()
+    /** Spins until the clock moves past [lastTimestamp] and returns the new timestamp. */
+    private fun waitNextMillis(): Long {
+        var timestamp = getTimestamp()
+        while (timestamp <= lastTimestamp) {
+            timestamp = getTimestamp()
         }
-        return currentTimeStamp
+        return timestamp
     }
 
     override fun generateId(): Long {
@@ -59,18 +60,18 @@ class SnowflakeSequenceIdGenerator(
                 throw ClockMovedBackException("Clock moved back")
             }
             if (currentTimeStamp == lastTimestamp) {
-                currentSequence = currentSequence + 1 and maxSequence.toLong()
-                if (currentSequence != 0L) {
-                    currentTimeStamp = waitNextMillis(currentTimeStamp)
+                currentSequence = (currentSequence + 1) and sequenceMask
+                if (currentSequence == 0L) {
+                    // All sequence numbers for this millisecond are used: wait for the next one.
+                    currentTimeStamp = waitNextMillis()
                 }
             } else {
                 currentSequence = 0
             }
             lastTimestamp = currentTimeStamp
-            var id = currentTimeStamp shl NODE_ID_BIT_LEN + SEQUENCE_BIT_LEN
-            id = id or (nodeId shl SEQUENCE_BIT_LEN).toLong()
-            id = id or currentSequence
-            return id
+            return (currentTimeStamp shl (NODE_ID_BIT_LEN + SEQUENCE_BIT_LEN)) or
+                (nodeId.toLong() shl SEQUENCE_BIT_LEN) or
+                currentSequence
         }
     }
 }
