@@ -36,7 +36,7 @@ internal class DigRestApiTest : KoinTest {
                 module {
                     single<IdGenerator> { UUIDGenerator() }
                     single<SequenceIdGenerator> { SnowflakeSequenceIdGenerator() }
-                    single { IdGenService(get(), get()) }
+                    single { IdGenService(get()) }
                 })
         }
     }

@@ -16,5 +16,5 @@ val sequenceGeneratorModule = module {
 }
 
 val idGenServiceModule = module {
-    single { IdGenService(get(), get()) }
+    single { IdGenService(get()) }
 }
