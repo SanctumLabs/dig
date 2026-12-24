@@ -1,6 +1,5 @@
 import io.ktor.plugin.features.*
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import io.ktor.plugin.features.JreVersion.JRE_11
 
 val ktorVersion: String by project
 val kotlinVersion: String by project
@@ -39,9 +38,9 @@ tasks {
     }
 
     withType<KotlinCompile> {
-        kotlinOptions {
-            freeCompilerArgs = listOf("-Xjsr305=strict")
-            jvmTarget = "${JavaVersion.VERSION_11}"
+        compilerOptions {
+            freeCompilerArgs.add("-Xjsr305=strict")
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
     }
 }
@@ -60,7 +59,7 @@ application {
 
 ktor {
     docker {
-        jreVersion.set(JRE_11)
+        jreVersion.set(JavaVersion.VERSION_11)
         localImageName.set(dockerImageName)
         imageTag.set(appVersion)
         portMappings.set(
@@ -107,7 +106,7 @@ dependencies {
     testImplementation("io.insert-koin:koin-test:$koinVersion")
     testImplementation("io.insert-koin:koin-test-junit4:$koinVersion")
     testImplementation("io.insert-koin:koin-test-junit5:$koinVersion")
-    testImplementation("io.ktor:ktor-server-tests-jvm:$ktorVersion")
+    testImplementation("io.ktor:ktor-server-test-host-jvm:$ktorVersion")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:$kotlinVersion")
     testImplementation("io.mockk:mockk:$mockkVersion")
 }
