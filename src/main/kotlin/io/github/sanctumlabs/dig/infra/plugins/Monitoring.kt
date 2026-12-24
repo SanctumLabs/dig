@@ -1,6 +1,6 @@
 package io.github.sanctumlabs.dig.infra.plugins
 
-import io.ktor.server.plugins.callloging.CallLogging
+import io.ktor.server.plugins.calllogging.CallLogging
 import org.slf4j.event.Level
 import io.ktor.server.request.path
 import io.ktor.http.HttpHeaders
