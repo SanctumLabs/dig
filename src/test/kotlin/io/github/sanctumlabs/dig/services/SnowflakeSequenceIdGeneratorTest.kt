@@ -1,9 +1,11 @@
 package io.github.sanctumlabs.dig.services
 
+import io.github.sanctumlabs.dig.exceptions.ClockMovedBackException
 import io.github.sanctumlabs.dig.infra.config.NODE_ID_BIT_LEN
 import io.github.sanctumlabs.dig.infra.config.SEQUENCE_BIT_LEN
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 internal class SnowflakeSequenceIdGeneratorTest {
@@ -65,8 +67,9 @@ internal class SnowflakeSequenceIdGeneratorTest {
     @Test
     fun `should wait for the next millisecond when the sequence is exhausted`() {
         val now = 1_700_000_000_000L
-        // Every one of the first sequencesPerMilli + 1 reads is in the same millisecond, then time moves on.
-        val clockValues = List(sequencesPerMilli + 1) { now } + (now + 1)
+        // One read per call for the first sequencesPerMilli + 1 calls, then two polls inside the wait
+        // that still see the same millisecond, then time moves on.
+        val clockValues = List(sequencesPerMilli + 3) { now } + (now + 1)
         val clock = ScriptedClock(clockValues, maxReads = sequencesPerMilli + 100)
         val generator = SnowflakeSequenceIdGenerator(nodeId = 7, clock = clock)
 
@@ -80,5 +83,25 @@ internal class SnowflakeSequenceIdGeneratorTest {
         assertEquals(0L, sequenceOf(overflow), "expected the sequence to restart at 0 in the next millisecond")
         assertEquals(timestampOf(firstMilli.first()) + 1, timestampOf(overflow))
         assertEquals(ids.size, ids.toSet().size, "expected every id to be unique")
+        assertEquals(clockValues.size, clock.reads, "expected the wait to poll until the clock moved on")
+    }
+
+    @Test
+    fun `should fail instead of waiting when the clock moves back during the wait for the next millisecond`() {
+        val now = 1_700_000_000_000L
+        // Exhaust the sequence at `now`; on the overflow call the clock steps back while the generator waits.
+        // The calls after that see `now` again and then `now + 1`.
+        val clockValues = List(sequencesPerMilli + 1) { now } + listOf(now - 1, now, now + 1)
+        val clock = ScriptedClock(clockValues, maxReads = sequencesPerMilli + 100)
+        val generator = SnowflakeSequenceIdGenerator(nodeId = 7, clock = clock)
+        val ids = List(sequencesPerMilli) { generator.generateId() }
+
+        assertFailsWith<ClockMovedBackException> { generator.generateId() }
+
+        // The failed call must not have used up a sequence number: the next id still waits for `now + 1`.
+        val next = generator.generateId()
+        assertEquals(0L, sequenceOf(next))
+        assertEquals(timestampOf(ids.first()) + 1, timestampOf(next))
+        assertTrue(next !in ids, "expected the id after the failure to be new")
     }
 }
