@@ -1,0 +1,5 @@
+# Keep local build output, caches and VCS data out of the Docker build context.
+.git
+.gradle
+.kotlin
+build
