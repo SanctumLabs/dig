@@ -1,0 +1,62 @@
+// dig's structure. Exported to docs/diagrams/ by `make diagrams`; see README.md in this folder.
+// Draw what is on main: one instance, and how its node ID keeps IDs unique across instances.
+
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element component
+  element monitor {
+    style {
+      shape storage
+      color secondary
+    }
+  }
+}
+
+model {
+  client = person 'Client' {
+    description 'Any service that needs a unique, time-ordered 64-bit ID'
+  }
+  prometheus = monitor 'Prometheus' {
+    description 'Scrapes request metrics'
+  }
+
+  dig = system 'dig instance' {
+    description 'Ktor on the JVM, shipped as a Docker image; run one per node ID'
+
+    route = component 'GET /dig' {
+      technology 'Ktor route'
+      description '200 with the ID; 503 + Retry-After if the clock moved back; 500 otherwise. No fallback to another ID format'
+    }
+    generator = component 'Snowflake generator' {
+      technology 'Kotlin'
+      description '41-bit ms since 2022-11-01, 10-bit node, 12-bit sequence; one lock per instance'
+    }
+    nodeid = component 'Node ID' {
+      technology 'resolveNodeId'
+      description 'DIG_NODE_ID if set (0-1023, else startup fails), so set a different value on each instance; otherwise a hash of the host hardware address'
+    }
+    metrics = component 'Metrics' {
+      technology 'Micrometer'
+      description 'Prometheus format at /metrics-micrometer'
+    }
+  }
+
+
+  client -> dig.route 'HTTP'
+  dig.route -> dig.generator 'generateId(), via IdGenService'
+  dig.generator -> dig.nodeid 'node ID, read once at startup'
+  prometheus -> dig.metrics 'scrapes'
+}
+
+views {
+  view index {
+    title 'dig: one instance'
+    include client, dig.route, dig.generator, dig.nodeid, dig.metrics, prometheus
+    autoLayout TopBottom
+  }
+}

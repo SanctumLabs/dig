@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "dig: generating one ID",
+    "locale": "en",
+    "output": "docs/diagrams/generate.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/SanctumLabs/dig",
+      "provider": "github",
+      "revision": "e1dd950a9ff64ea812383c9c2b3bbc6b66c898a1"
+    },
+    "legend": {
+      "entries": {
+        "dashed": {
+          "label": "only when the clock moved back"
+        }
+      }
+    }
+  },
+  "participants": [
+    {
+      "id": "client",
+      "type": "frontend",
+      "label": "Client",
+      "sublabel": "HTTP caller",
+      "sources": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/api/DigRestApi.kt",
+          "line": 30,
+          "end_line": 31
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "type": "backend",
+      "label": "GET /dig",
+      "sublabel": "Ktor route",
+      "sources": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/api/DigRestApi.kt",
+          "line": 29,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "service",
+      "type": "backend",
+      "label": "IdGenService",
+      "sublabel": "no fallback",
+      "sources": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/IdGenService.kt",
+          "line": 13,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "gen",
+      "type": "backend",
+      "label": "Snowflake generator",
+      "sublabel": "one lock per instance",
+      "sources": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/SnowflakeSequenceIdGenerator.kt",
+          "line": 18,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "type": "external",
+      "label": "System clock",
+      "sublabel": "ms since 2022-11-01",
+      "sources": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/SnowflakeSequenceIdGenerator.kt",
+          "line": 42
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 160,
+      "to": 420,
+      "label": "Take the next ID"
+    },
+    {
+      "from": 430,
+      "to": 590,
+      "label": "Answer"
+    }
+  ],
+  "messages": [
+    {
+      "id": "get",
+      "from": "client",
+      "to": "route",
+      "y": 180,
+      "label": "GET /dig",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/api/DigRestApi.kt",
+          "line": 30,
+          "end_line": 31
+        }
+      ]
+    },
+    {
+      "id": "svc",
+      "from": "route",
+      "to": "service",
+      "y": 235,
+      "label": "generateId()",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/api/DigRestApi.kt",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "id": "next",
+      "from": "service",
+      "to": "gen",
+      "y": 290,
+      "label": "generateId()",
+      "variant": "default",
+      "note": "under a lock",
+      "citations": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/IdGenService.kt",
+          "line": 15
+        },
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/SnowflakeSequenceIdGenerator.kt",
+          "line": 61,
+          "end_line": 63
+        }
+      ]
+    },
+    {
+      "id": "now",
+      "from": "gen",
+      "to": "clock",
+      "y": 345,
+      "label": "now \u2212 epoch",
+      "variant": "default",
+      "note": "same ms: sequence + 1; after 4096, wait for the next ms",
+      "citations": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/SnowflakeSequenceIdGenerator.kt",
+          "line": 64
+        },
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/SnowflakeSequenceIdGenerator.kt",
+          "line": 68,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "id",
+      "from": "gen",
+      "to": "service",
+      "y": 400,
+      "label": "timestamp | node | sequence",
+      "variant": "return",
+      "note": "41 + 10 + 12 bits",
+      "citations": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/SnowflakeSequenceIdGenerator.kt",
+          "line": 79,
+          "end_line": 81
+        }
+      ]
+    },
+    {
+      "id": "ok",
+      "from": "route",
+      "to": "client",
+      "y": 455,
+      "label": "200 {\"id\": \"\u2026\"}",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/api/DigRestApi.kt",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "id": "back",
+      "from": "route",
+      "to": "client",
+      "y": 515,
+      "label": "503 + Retry-After",
+      "variant": "dashed",
+      "note": "ClockMovedBackException",
+      "citations": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/api/DigRestApi.kt",
+          "line": 36,
+          "end_line": 38
+        },
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/services/SnowflakeSequenceIdGenerator.kt",
+          "line": 65,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "err",
+      "from": "route",
+      "to": "client",
+      "y": 570,
+      "label": "500",
+      "variant": "return",
+      "note": "any other failure; logged",
+      "citations": [
+        {
+          "path": "src/main/kotlin/io/github/sanctumlabs/dig/api/DigRestApi.kt",
+          "line": 34,
+          "end_line": 41
+        }
+      ]
+    }
+  ]
+}
