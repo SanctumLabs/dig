@@ -27,6 +27,19 @@ $ curl --request GET --url http://localhost:8080/dig
 {"id":"7003240899912138752"}
 ```
 
+## Node ID
+
+Each instance embeds a node ID from 0 to 1023 in every ID it generates. Instances with the same node ID can
+generate the same IDs, so give each instance its own node ID when running more than one:
+
+``` bash
+$ DIG_NODE_ID=7 ./gradlew run
+```
+
+If `DIG_NODE_ID` is set to anything other than an integer from 0 to 1023, the service refuses to start. If it isn't
+set, the node ID is derived from a hash of the host's hardware addresses, or chosen at random when none can be read.
+A derived node ID can't guarantee that two instances differ. The node ID in use is logged at startup.
+
 ## Building the application
 
 You can build the application with `./gradlew build` which will create a jar file that can be found in the build/libs
